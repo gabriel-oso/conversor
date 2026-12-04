@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Conversor Multi-Moneda</title>
+<style>
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+  body { margin: 0; background: #0f172a; color: #f8fafc; display: flex; justify-content: center; padding: 28px 16px; min-height: 100vh; }
+  .app { width: 100%; max-width: 560px; }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 1.25rem; margin: 0; }
+  .status { font-size: 0.8rem; color: #94a3b8; }
+  .controls { display: flex; gap: 8px; margin-bottom: 14px; }
+  select { flex: 1; background: #1e293b; color: #f8fafc; border: 1px solid #334155; border-radius: 10px; padding: 10px 12px; font-size: 0.92rem; outline: none; cursor: pointer; }
+  #addBtn { background: #38bdf8; color: #0f172a; font-weight: 700; border: none; border-radius: 10px; padding: 10px 16px; font-size: 0.92rem; cursor: pointer; }
+  #addBtn:hover { opacity: 0.9; }
+  .hint { font-size: 0.8rem; color: #94a3b8; margin-bottom: 16px; line-height: 1.5; }
+  .list { display: flex; flex-direction: column; gap: 10px; }
+  .item { display: flex; align-items: center; background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 12px 14px; gap: 10px; }
+  .item:hover { background: #263349; }
+  .item.dragging { opacity: 0.45; border-color: #38bdf8; }
+  .item.drag-over { border-top: 3px solid #38bdf8; }
+  .left-actions { display: flex; align-items: center; gap: 4px; }
+  .drag-handle { cursor: grab; color: #94a3b8; font-size: 1.25rem; user-select: none; padding: 4px; line-height: 1; }
+  .drag-handle:active { cursor: grabbing; }
+  .delete-row-btn { background: transparent; color: #64748b; border: none; font-size: 1rem; padding: 4px 6px; border-radius: 6px; cursor: pointer; line-height: 1; }
+  .delete-row-btn:hover { background: rgba(239,68,68,0.15); color: #ef4444; }
+  .code-box { min-width: 88px; }
+  .code { font-weight: 700; font-size: 1.05rem; display: block; }
+  .name { font-size: 0.72rem; color: #94a3b8; display: block; }
+  .input-wrap { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .amount-input { flex: 1; width: 100%; background: transparent; border: none; color: #f8fafc; font-size: 1.35rem; font-weight: 600; text-align: right; outline: none; min-width: 0; }
+  .amount-input:focus { color: #38bdf8; }
+  .clear-btn { background: transparent; color: #94a3b8; border: none; font-size: 1.2rem; padding: 4px 8px; border-radius: 8px; cursor: pointer; line-height: 1; }
+  .clear-btn:hover { background: rgba(148,163,184,0.18); color: #f8fafc; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px); background: #22c55e; color: #052e16; font-weight: 700; padding: 10px 18px; border-radius: 999px; font-size: 0.9rem; opacity: 0; pointer-events: none; transition: all 0.2s ease; box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Conversor Multi-Moneda</h1>
+    <span class="status" id="status">Iniciando...</span>
+  </header>
+  <div class="controls">
+    <select id="currencySelect"></select>
+    <button id="addBtn" type="button">+ Añadir</button>
+  </div>
+  <div class="hint">
+    • Arrastra desde <strong>⋮⋮</strong> para reordenar o usa el ícono de basurero junto a él para quitar la moneda.<br>
+    • Usa la <strong>×</strong> derecha para borrar el monto y escribir rápido.<br>
+    • <strong>Clic derecho</strong> sobre un monto para copiar sin puntos (ej: <code>2000000</code>).
+  </div>
+  <div class="list" id="currencyList"></div>
+</div>
+<div class="toast" id="toast">Copiado</div>
+
+<script>
+window.addEventListener("DOMContentLoaded", function () {
+  const NAMES = {
+    CLP: "Peso Chileno", JPY: "Yen Japonés", USD: "Dólar EE.UU.", EUR: "Euro",
+    ARS: "Peso Argentino", BRL: "Real Brasileño", PEN: "Sol Peruano", COP: "Peso Colombiano",
+    MXN: "Peso Mexicano", UYU: "Peso Uruguayo", GBP: "Libra Esterlina", CAD: "Dólar Canadiense",
+    AUD: "Dólar Australiano", CHF: "Franco Suizo", CNY: "Yuan Chino", KRW: "Won Surcoreano",
+    NZD: "Dólar Neozelandés", SEK: "Corona Sueca", NOK: "Corona Noruega", INR: "Rupia India"
+  };
+  const NO_DEC = ["CLP", "JPY", "KRW"];
+  const KEY = "conv_multi_v5";
+
+  let active = ["CLP", "JPY", "USD"];
+  let rates = {
+    USD: 1, CLP: 950, JPY: 150, EUR: 0.92, ARS: 1050, BRL: 5.8,
+    PEN: 3.75, COP: 4300, MXN: 20.2, UYU: 42, GBP: 0.79, CAD: 1.4,
+    AUD: 1.54, CHF: 0.88, CNY: 7.25, KRW: 1400, NZD: 1.69, SEK: 10.9,
+    NOK: 11.1, INR: 84.5
+  };
+  let baseUSD = 1000;
+
+  const listEl = document.getElementById("currencyList");
+  const selectEl = document.getElementById("currencySelect");
+  const addBtn = document.getElementById("addBtn");
+  const statusEl = document.getElementById("status");
+  const toastEl = document.getElementById("toast");
+
+  function savePrefs() {
+    const data = JSON.stringify({ active, baseUSD });
+    const d = new Date(Date.now() + 31536000000).toUTCString();
+    document.cookie = KEY + "=" + encodeURIComponent(data) + ";expires=" + d + ";path=/;SameSite=Lax";
+    try {
+      localStorage.setItem(KEY, data);
+      localStorage.setItem(KEY + "_r", JSON.stringify(rates));
+    } catch (e) {}
+  }
+
+  function loadPrefs() {
+    let raw = null;
+    const match = document.cookie.split("; ").find(r => r.startsWith(KEY + "="));
+    if (match) raw = decodeURIComponent(match.split("=")[1]);
+    if (!raw) { try { raw = localStorage.getItem(KEY); } catch (e) {} }
+    if (raw) {
+      try {
+        const p = JSON.parse(raw);
+        if (Array.isArray(p.active) && p.active.length) active = p.active;
+        if (typeof p.baseUSD === "number" && !isNaN(p.baseUSD)) baseUSD = p.baseUSD;
+      } catch (e) {}
+    }
+    try {
+      const sr = localStorage.getItem(KEY + "_r");
+      if (sr) rates = Object.assign(rates, JSON.parse(sr));
+    } catch (e) {}
+  }
+
+  function fmt(num, code) {
+    if (isNaN(num) || num === null) return "";
+    return new Intl.NumberFormat("es-CL", {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: NO_DEC.includes(code) ? 0 : 2
+    }).format(num);
+  }
+
+  function parseNum(str) {
+    if (!str) return 0;
+    const clean = str.split(".").join("").replace(",", ".").replace(/[^0-9.]/g, "");
+    const v = parseFloat(clean);
+    return isNaN(v) ? 0 : v;
+  }
+
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toastEl._t);
+    toastEl._t = setTimeout(() => toastEl.classList.remove("show"), 1800);
+  }
+
+  function fillSelect() {
+    selectEl.textContent = "";
+    const allCodes = Array.from(new Set([...Object.keys(NAMES), ...Object.keys(rates)])).sort();
+    allCodes.forEach(c => {
+      if (!active.includes(c) && rates[c]) {
+        const opt = document.createElement("option");
+        opt.value = c;
+        opt.textContent = c + " — " + (NAMES[c] || c);
+        selectEl.appendChild(opt);
+      }
+    });
+  }
+
+  function updateOthers(skip) {
+    document.querySelectorAll(".amount-input").forEach(inp => {
+      const c = inp.dataset.code;
+      if (c !== skip) inp.value = fmt(baseUSD * (rates[c] || 1), c);
+    });
+  }
+
+  function copyText(txt) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(() => toast("Copiado: " + txt)).catch(() => fallbackCopy(txt));
+    } else {
+      fallbackCopy(txt);
+    }
+  }
+
+  function fallbackCopy(txt) {
+    const t = document.createElement("textarea");
+    t.value = txt;
+    document.body.appendChild(t);
+    t.select();
+    document.execCommand("copy");
+    document.body.removeChild(t);
+    toast("Copiado: " + txt);
+  }
+
+  function render() {
+    listEl.textContent = "";
+    active.forEach((code, idx) => {
+      const item = document.createElement("div");
+      item.className = "item";
+      item.draggable = true;
+
+      const leftActions = document.createElement("div");
+      leftActions.className = "left-actions";
+
+      const handle = document.createElement("span");
+      handle.className = "drag-handle";
+      handle.title = "Arrastrar para reordenar";
+      handle.textContent = "⋮⋮";
+
+      const delRow = document.createElement("button");
+      delRow.type = "button";
+      delRow.className = "delete-row-btn";
+      delRow.title = "Eliminar fila de moneda";
+      delRow.textContent = "🗑";
+
+      leftActions.appendChild(handle);
+      leftActions.appendChild(delRow);
+
+      const box = document.createElement("div");
+      box.className = "code-box";
+      const sCode = document.createElement("span");
+      sCode.className = "code";
+      sCode.textContent = code;
+      const sName = document.createElement("span");
+      sName.className = "name";
+      sName.textContent = NAMES[code] || "Divisa";
+      box.appendChild(sCode);
+      box.appendChild(sName);
+
+      const inputWrap = document.createElement("div");
+      inputWrap.className = "input-wrap";
+
+      const inp = document.createElement("input");
+      inp.type = "text";
+      inp.inputMode = "decimal";
+      inp.className = "amount-input";
+      inp.dataset.code = code;
+      inp.value = fmt(baseUSD * (rates[code] || 1), code);
+
+      const clearBtn = document.createElement("button");
+      clearBtn.type = "button";
+      clearBtn.className = "clear-btn";
+      clearBtn.title = "Borrar valor";
+      clearBtn.textContent = "×";
+
+      inputWrap.appendChild(inp);
+      inputWrap.appendChild(clearBtn);
+
+      inp.addEventListener("input", e => {
+        const raw = e.target.value;
+        const val = parseNum(raw);
+        baseUSD = val / (rates[code] || 1);
+        savePrefs();
+        if (raw === "") e.target.value = "";
+        else if (raw.endsWith(",")) e.target.value = fmt(val, code) + ",";
+        else e.target.value = fmt(val, code);
+        updateOthers(code);
+      });
+
+      inp.addEventListener("contextmenu", e => {
+        e.preventDefault();
+        const clean = inp.value.split(".").join("");
+        if (clean) copyText(clean);
+      });
+
+      clearBtn.addEventListener("click", () => {
+        baseUSD = 0;
+        savePrefs();
+        inp.value = "";
+        document.querySelectorAll(".amount-input").forEach(other => {
+          if (other !== inp) other.value = "0";
+        });
+        inp.focus();
+      });
+
+      delRow.addEventListener("click", () => {
+        if (active.length <= 1) return;
+        active.splice(idx, 1);
+        savePrefs();
+        fillSelect();
+        render();
+      });
+
+      item.addEventListener("dragstart", e => {
+        item.classList.add("dragging");
+        e.dataTransfer.setData("text/plain", String(idx));
+      });
+      item.addEventListener("dragend", () => {
+        item.classList.remove("dragging");
+        document.querySelectorAll(".item").forEach(el => el.classList.remove("drag-over"));
+      });
+      item.addEventListener("dragover", e => { e.preventDefault(); item.classList.add("drag-over"); });
+      item.addEventListener("dragleave", () => item.classList.remove("drag-over"));
+      item.addEventListener("drop", e => {
+        e.preventDefault();
+        const from = Number(e.dataTransfer.getData("text/plain"));
+        if (from !== idx) {
+          const moved = active.splice(from, 1)[0];
+          active.splice(idx, 0, moved);
+          savePrefs();
+          render();
+        }
+      });
+
+      item.appendChild(leftActions);
+      item.appendChild(box);
+      item.appendChild(inputWrap);
+      listEl.appendChild(item);
+    });
+  }
+
+  addBtn.addEventListener("click", () => {
+    const c = selectEl.value;
+    if (c && !active.includes(c)) {
+      active.push(c);
+      savePrefs();
+      fillSelect();
+      render();
+    }
+  });
+
+  async function loadRates() {
+    statusEl.textContent = "Actualizando tasas...";
+    const apis = ["https://open.er-api.com/v6/latest/USD", "https://api.exchangerate-api.com/v4/latest/USD"];
+    for (const url of apis) {
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data && data.rates) {
+          rates = Object.assign(rates, data.rates);
+          statusEl.textContent = "Tasas al día (" + new Date().toLocaleDateString("es-CL") + ")";
+          savePrefs();
+          fillSelect();
+          updateOthers(null);
+          return;
+        }
+      } catch (e) {}
+    }
+    statusEl.textContent = "Tasas locales guardadas";
+  }
+
+  loadPrefs();
+  fillSelect();
+  render();
+  loadRates();
+});
+</script>
+</body>
+</html>
