@@ -3,38 +3,217 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Conversor Multi-Moneda</title>
+  <title>Conversor Multi-Moneda (CLP / JPY / USD / UF)</title>
   <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-hover: #263349;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --success: #22c55e;
+    }
+
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: #0f172a; color: #f8fafc; display: flex; justify-content: center; padding: 28px 16px; min-height: 100vh; }
-    .app { width: 100%; max-width: 540px; }
-    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 12px; flex-wrap: wrap; }
-    h1 { font-size: 1.25rem; margin: 0; font-weight: 700; }
-    .status { font-size: 0.78rem; color: #94a3b8; text-align: right; }
-    .controls { display: flex; gap: 8px; margin-bottom: 14px; }
-    select { flex: 1; background: #1e293b; color: #f8fafc; border: 1px solid #334155; border-radius: 10px; padding: 10px 12px; font-size: 0.92rem; outline: none; cursor: pointer; }
-    #addBtn { background: #38bdf8; color: #0f172a; font-weight: 700; border: none; border-radius: 10px; padding: 10px 16px; font-size: 0.92rem; cursor: pointer; }
-    #addBtn:hover { opacity: 0.9; }
-    .hint { font-size: 0.8rem; color: #94a3b8; margin-bottom: 16px; line-height: 1.5; }
-    .list { display: flex; flex-direction: column; gap: 10px; }
-    .item { display: flex; align-items: center; background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 10px 12px; gap: 8px; transition: background 0.15s, border-color 0.15s; }
-    .item:hover { background: #263349; }
-    .item.dragging { opacity: 0.45; border-color: #38bdf8; }
-    .item.drag-over { border-top: 3px solid #38bdf8; }
-    .row-actions { display: flex; align-items: center; gap: 2px; }
-    .drag-handle { cursor: grab; color: #94a3b8; font-size: 1.25rem; user-select: none; padding: 4px; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      padding: 28px 16px;
+      min-height: 100vh;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 560px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    h1 {
+      font-size: 1.25rem;
+      margin: 0;
+      font-weight: 700;
+    }
+
+    .status {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    select, button {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.92rem;
+      outline: none;
+    }
+
+    select { flex: 1; cursor: pointer; }
+
+    button#addBtn {
+      background: var(--accent);
+      color: #0f172a;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      padding: 10px 16px;
+    }
+
+    button#addBtn:hover { opacity: 0.9; }
+
+    .hint {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .item {
+      display: flex;
+      align-items: center;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      gap: 8px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .item:hover { background: var(--card-hover); }
+    .item.dragging { opacity: 0.45; border-color: var(--accent); }
+    .item.drag-over { border-top: 3px solid var(--accent); }
+
+    .left-actions {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .drag-handle {
+      cursor: grab;
+      color: var(--muted);
+      font-size: 1.2rem;
+      user-select: none;
+      padding: 4px;
+      line-height: 1;
+    }
+
     .drag-handle:active { cursor: grabbing; }
-    .delete-row-btn { background: transparent; color: #94a3b8; border: none; font-size: 0.95rem; padding: 5px 6px; border-radius: 8px; cursor: pointer; line-height: 1; }
-    .delete-row-btn:hover { background: rgba(239, 68, 68, 0.18); color: #ef4444; }
-    .code-box { min-width: 82px; margin-left: 2px; }
-    .code { font-weight: 700; font-size: 1.05rem; display: block; }
-    .name { font-size: 0.72rem; color: #94a3b8; display: block; }
-    .amount-input { flex: 1; width: 100%; background: transparent; border: none; color: #f8fafc; font-size: 1.35rem; font-weight: 600; text-align: right; outline: none; min-width: 0; }
-    .amount-input:focus { color: #38bdf8; }
-    .clear-val-btn { background: transparent; color: #94a3b8; border: none; font-size: 1.2rem; padding: 4px 8px; border-radius: 8px; cursor: pointer; line-height: 1; }
-    .clear-val-btn:hover { background: rgba(148, 163, 184, 0.18); color: #f8fafc; }
-    .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px); background: #22c55e; color: #052e16; font-weight: 700; padding: 10px 18px; border-radius: 999px; font-size: 0.9rem; opacity: 0; pointer-events: none; transition: all 0.2s ease; box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
-    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .remove-row-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      font-size: 0.95rem;
+      padding: 4px 6px;
+      border-radius: 8px;
+      cursor: pointer;
+      line-height: 1;
+      opacity: 0.75;
+    }
+
+    .remove-row-btn:hover {
+      background: rgba(239, 68, 68, 0.18);
+      color: #ef4444;
+      opacity: 1;
+    }
+
+    .code-box {
+      min-width: 96px;
+      margin-left: 2px;
+    }
+
+    .code {
+      font-weight: 700;
+      font-size: 1.05rem;
+      display: block;
+    }
+
+    .name {
+      font-size: 0.72rem;
+      color: var(--muted);
+      display: block;
+    }
+
+    .amount-input {
+      flex: 1;
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 1.35rem;
+      font-weight: 600;
+      text-align: right;
+      outline: none;
+      min-width: 0;
+    }
+
+    .amount-input:focus { color: var(--accent); }
+
+    .clear-val-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      font-size: 1.25rem;
+      padding: 4px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      line-height: 1;
+    }
+
+    .clear-val-btn:hover {
+      background: rgba(148, 163, 184, 0.18);
+      color: var(--text);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--success);
+      color: #052e16;
+      font-weight: 700;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
   </style>
 </head>
 <body>
@@ -43,17 +222,22 @@
       <h1>Conversor Multi-Moneda</h1>
       <span class="status" id="status">Iniciando...</span>
     </header>
+
     <div class="controls">
       <select id="currencySelect"></select>
       <button id="addBtn" type="button">+ Añadir</button>
     </div>
+
     <div class="hint">
-      • Escribe en cualquier divisa para convertir todas al instante.<br>
+      • Escribe en cualquier moneda para convertir todas al instante.<br>
       • Arrastra desde <strong>⋮⋮</strong> para reordenar o usa <strong>🗑</strong> para quitar la fila.<br>
-      • Usa <strong>×</strong> para vaciar el monto y <strong>clic derecho</strong> sobre un número para copiarlo sin puntos (ej: <code>2000000</code>).
+      • Usa <strong>×</strong> a la derecha para vaciar el monto.<br>
+      • <strong>Clic derecho</strong> sobre un número para copiarlo sin puntos (ej: <code>2000000</code>).
     </div>
+
     <div class="list" id="currencyList"></div>
   </div>
+
   <div class="toast" id="toast">Copiado</div>
 
   <script>
@@ -79,36 +263,153 @@
         NZD: "Dólar Neozelandés",
         SEK: "Corona Sueca",
         NOK: "Corona Noruega",
-        INR: "Rupia India"
+        INR: "Rupia India",
+        AED: "Dírham EAU",
+        AFN: "Afgani Afgano",
+        ALL: "Lek Albanés",
+        AMD: "Dram Armenio",
+        ANG: "Florín Antillano",
+        AOA: "Kwanza Angoleño",
+        AWG: "Florín Arubeño",
+        AZN: "Manat Azerbaiyano",
+        BAM: "Marco Bosnio",
+        BBD: "Dólar de Barbados",
+        BDT: "Taka Bangladesí",
+        BGN: "Lev Búlgaro",
+        BHD: "Dinar Bareiní",
+        BIF: "Franco Burundés",
+        BMD: "Dólar Bermudeño",
+        BND: "Dólar de Brunéi",
+        BOB: "Boliviano",
+        BSD: "Dólar Bahameño",
+        BTN: "Ngultrum Butanés",
+        BWP: "Pula Botsuano",
+        BYN: "Rublo Bielorruso",
+        BZD: "Dólar Beliceño",
+        CDF: "Franco Congoleño",
+        CRC: "Colón Costarricense",
+        CUP: "Peso Cubano",
+        CVE: "Escudo Caboverdiano",
+        CZK: "Corona Checa",
+        DJF: "Franco Yibutiano",
+        DKK: "Corona Danesa",
+        DOP: "Peso Dominicano",
+        DZD: "Dinar Argelino",
+        EGP: "Libra Egipcia",
+        ERN: "Nakfa Eritreo",
+        ETB: "Birr Etíope",
+        FJD: "Dólar Fiyiano",
+        FKP: "Libra Malvinense",
+        GEL: "Lari Georgiano",
+        GHS: "Cedi Ghanés",
+        GIP: "Libra de Gibraltar",
+        GMD: "Dalasi Gambiano",
+        GNF: "Franco Guineano",
+        GTQ: "Quetzal Guatemalteco",
+        GYD: "Dólar Guyanés",
+        HKD: "Dólar de Hong Kong",
+        HNL: "Lempira Hondureño",
+        HRK: "Kuna Croata",
+        HTG: "Gourde Haitiano",
+        HUF: "Forinto Húngaro",
+        IDR: "Rupia Indonesia",
+        ILS: "Nuevo Séquel Israelí",
+        IQD: "Dinar Iraquí",
+        IRR: "Rial Iraní",
+        ISK: "Corona Islandesa",
+        JMD: "Dólar Jamaiquino",
+        JOD: "Dinar Jordano",
+        KES: "Chelín Keniano",
+        KGS: "Som Kirguís",
+        KHR: "Riel Camboyano",
+        KMF: "Franco Comorense",
+        KWD: "Dinar Kuwaití",
+        KYD: "Dólar Caimanés",
+        KZT: "Tenge Kazajo",
+        LAK: "Kip Laosiano",
+        LBP: "Libra Libanesa",
+        LKR: "Rupia de Sri Lanka",
+        LRD: "Dólar Liberiano",
+        LSL: "Loti Lesotense",
+        LYD: "Dinar Libio",
+        MAD: "Dírham Marroquí",
+        MDL: "Leu Moldavo",
+        MGA: "Ariary Malgache",
+        MKD: "Denar Macedonio",
+        MMK: "Kyat Birmano",
+        MNT: "Tugrik Mongol",
+        MOP: "Pataca Macaense",
+        MRU: "Uguiya Mauritano",
+        MUR: "Rupia Mauriciana",
+        MVR: "Rufiyaa Maldiva",
+        MWK: "Kwacha Malauí",
+        MYR: "Ringgit Malasio",
+        MZN: "Metical Mozambiqueño",
+        NAD: "Dólar Namibio",
+        NGN: "Naira Nigeriano",
+        NIO: "Córdoba Nicaragüense",
+        NPR: "Rupia Nepalí",
+        OMR: "Rial Omaní",
+        PAB: "Balboa Panameño",
+        PGK: "Kina Papú",
+        PHP: "Peso Filipino",
+        PKR: "Rupia Pakistaní",
+        PLN: "Zloty Polaco",
+        PYG: "Guaraní Paraguayo",
+        QAR: "Riyal Catarí",
+        RON: "Leu Rumano",
+        RSD: "Dinar Serbio",
+        RUB: "Rublo Ruso",
+        RWF: "Franco Ruandés",
+        SAR: "Riyal Saudí",
+        SBD: "Dólar Salomonense",
+        SCR: "Rupia Seychellense",
+        SDG: "Libra Sudanesa",
+        SGD: "Dólar Singapurense",
+        SHP: "Libra de Santa Elena",
+        SLE: "Leone Sierraleonés",
+        SOS: "Chelín Somalí",
+        SRD: "Dólar Surinamés",
+        SSP: "Libra Sursudanesa",
+        STN: "Dobra Santotomense",
+        SYP: "Libra Siria",
+        SZL: "Lilangeni Suazi",
+        THB: "Baht Tailandés",
+        TJS: "Somoni Tayiko",
+        TMT: "Manat Turcomano",
+        TND: "Dinar Tunecino",
+        TOP: "Paʻanga Tongano",
+        TRY: "Lira Turca",
+        TTD: "Dólar Trinitense",
+        TWD: "Nuevo Dólar Taiwanés",
+        TZS: "Chelín Tanzano",
+        UAH: "Grivna Ucraniana",
+        UGX: "Chelín Ugandés",
+        UZS: "Som Uzbeko",
+        VES: "Bolívar Venezolano",
+        VND: "Dong Vietnamita",
+        VUV: "Vatu Vanuatuense",
+        WST: "Tala Samoano",
+        XAF: "Franco CFA Central",
+        XCD: "Dólar del Caribe Oriental",
+        XOF: "Franco CFA Occidental",
+        XPF: "Franco CFP",
+        YER: "Rial Yemení",
+        ZAR: "Rand Sudafricano",
+        ZMW: "Kwacha Zambiano",
+        ZWL: "Dólar Zimbabuense"
       };
 
-      const ZERO_DECIMALS = ["CLP", "JPY", "KRW"];
+      const ZERO_DECIMALS = ["CLP", "JPY", "KRW", "PYG", "VND", "IDR"];
       const STORAGE_KEY = "conversor_multimoneda_v5";
 
       let activeCurrencies = ["CLP", "JPY", "USD"];
-      let ufValueCLP = 41467.45;
+      let ufValueInCLP = 39800; // Respaldo inicial
       let rates = {
-        USD: 1,
-        CLP: 950,
-        UF: 950 / 41467.45,
-        JPY: 150,
-        EUR: 0.92,
-        ARS: 1050,
-        BRL: 5.8,
-        PEN: 3.75,
-        COP: 4350,
-        MXN: 20.2,
-        UYU: 42.5,
-        GBP: 0.79,
-        CAD: 1.39,
-        AUD: 1.54,
-        CHF: 0.88,
-        CNY: 7.25,
-        KRW: 1400,
-        NZD: 1.69,
-        SEK: 10.9,
-        NOK: 11.1,
-        INR: 84.5
+        USD: 1, CLP: 950, JPY: 150, EUR: 0.92, ARS: 1050, BRL: 5.8,
+        PEN: 3.75, COP: 4300, MXN: 20.2, UYU: 43, GBP: 0.79, CAD: 1.4,
+        AUD: 1.54, CHF: 0.88, CNY: 7.25, KRW: 1400, NZD: 1.7, SEK: 10.9,
+        NOK: 11.1, INR: 84.5
       };
       let baseUSDAmount = 1000;
 
@@ -118,11 +419,13 @@
       const statusEl = document.getElementById("status");
       const toastEl = document.getElementById("toast");
 
-      function syncUFRate() {
-        if (rates.CLP && ufValueCLP > 0) {
-          rates.UF = rates.CLP / ufValueCLP;
+      function syncUfRate() {
+        if (rates.CLP && ufValueInCLP > 0) {
+          rates.UF = rates.CLP / ufValueInCLP;
         }
       }
+
+      syncUfRate();
 
       function setCookie(name, value, days) {
         const d = new Date();
@@ -151,7 +454,7 @@
         try {
           localStorage.setItem(STORAGE_KEY, payload);
           localStorage.setItem(STORAGE_KEY + "_rates", JSON.stringify(rates));
-          localStorage.setItem(STORAGE_KEY + "_uf", String(ufValueCLP));
+          localStorage.setItem(STORAGE_KEY + "_uf", String(ufValueInCLP));
         } catch (e) {}
       }
 
@@ -176,20 +479,21 @@
           if (savedRates) {
             rates = Object.assign(rates, JSON.parse(savedRates));
           }
-          const savedUF = parseFloat(localStorage.getItem(STORAGE_KEY + "_uf"));
-          if (!isNaN(savedUF) && savedUF > 0) {
-            ufValueCLP = savedUF;
+          const savedUf = parseFloat(localStorage.getItem(STORAGE_KEY + "_uf"));
+          if (!isNaN(savedUf) && savedUf > 0) {
+            ufValueInCLP = savedUf;
           }
         } catch (e) {}
-        syncUFRate();
+        syncUfRate();
       }
 
       function formatNumber(num, code) {
         if (isNaN(num) || num === null) return "";
         const isZeroDec = ZERO_DECIMALS.indexOf(code) !== -1;
+        const maxDec = code === "UF" ? 4 : (isZeroDec ? 0 : 2);
         return new Intl.NumberFormat("es-CL", {
           minimumFractionDigits: 0,
-          maximumFractionDigits: isZeroDec ? 0 : 2
+          maximumFractionDigits: maxDec
         }).format(num);
       }
 
@@ -218,6 +522,7 @@
       }
 
       function populateSelect() {
+        const currentSelected = selectEl.value;
         const allCodesSet = new Set(Object.keys(CURRENCY_NAMES).concat(Object.keys(rates)));
         const codes = Array.from(allCodesSet).sort();
         selectEl.textContent = "";
@@ -229,6 +534,9 @@
             selectEl.appendChild(opt);
           }
         });
+        if (currentSelected && activeCurrencies.indexOf(currentSelected) === -1) {
+          selectEl.value = currentSelected;
+        }
       }
 
       function updateAllInputs(skipCode) {
@@ -241,14 +549,11 @@
         });
       }
 
-      function fallbackCopy(text) {
-        const temp = document.createElement("textarea");
-        temp.value = text;
-        document.body.appendChild(temp);
-        temp.select();
-        document.execCommand("copy");
-        document.body.removeChild(temp);
-        showToast("Copiado: " + text);
+      function getSubLabel(code) {
+        if (code === "UF") {
+          return "1 UF = $" + formatNumber(ufValueInCLP, "CLP") + " CLP";
+        }
+        return CURRENCY_NAMES[code] || "Divisa";
       }
 
       function renderList() {
@@ -259,35 +564,37 @@
           item.className = "item";
           item.setAttribute("draggable", "true");
 
-          const rowActions = document.createElement("div");
-          rowActions.className = "row-actions";
+          const leftActions = document.createElement("div");
+          leftActions.className = "left-actions";
 
           const handle = document.createElement("span");
           handle.className = "drag-handle";
           handle.title = "Arrastrar para reordenar";
           handle.textContent = "⋮⋮";
 
-          const deleteRowBtn = document.createElement("button");
-          deleteRowBtn.type = "button";
-          deleteRowBtn.className = "delete-row-btn";
-          deleteRowBtn.title = "Eliminar divisa de la lista";
-          deleteRowBtn.textContent = "🗑";
+          const removeRowBtn = document.createElement("button");
+          removeRowBtn.type = "button";
+          removeRowBtn.className = "remove-row-btn";
+          removeRowBtn.title = "Eliminar fila";
+          removeRowBtn.textContent = "🗑";
 
-          rowActions.appendChild(handle);
-          rowActions.appendChild(deleteRowBtn);
+          leftActions.appendChild(handle);
+          leftActions.appendChild(removeRowBtn);
 
           const codeBox = document.createElement("div");
           codeBox.className = "code-box";
-          const sCode = document.createElement("span");
-          sCode.className = "code";
-          sCode.textContent = code;
-          const sName = document.createElement("span");
-          sName.className = "name";
-          sName.textContent = code === "UF"
-            ? ("UF ($" + formatNumber(ufValueCLP, "UF") + " CLP)")
-            : (CURRENCY_NAMES[code] || "Divisa");
-          codeBox.appendChild(sCode);
-          codeBox.appendChild(sName);
+
+          const codeSpan = document.createElement("span");
+          codeSpan.className = "code";
+          codeSpan.textContent = code;
+
+          const nameSpan = document.createElement("span");
+          nameSpan.className = "name";
+          nameSpan.setAttribute("data-sublabel", code);
+          nameSpan.textContent = getSubLabel(code);
+
+          codeBox.appendChild(codeSpan);
+          codeBox.appendChild(nameSpan);
 
           const input = document.createElement("input");
           input.type = "text";
@@ -300,7 +607,7 @@
           const clearValBtn = document.createElement("button");
           clearValBtn.type = "button";
           clearValBtn.className = "clear-val-btn";
-          clearValBtn.title = "Borrar monto";
+          clearValBtn.title = "Borrar número";
           clearValBtn.textContent = "×";
 
           input.addEventListener("input", function (e) {
@@ -335,14 +642,14 @@
           });
 
           clearValBtn.addEventListener("click", function () {
-            input.value = "";
             baseUSDAmount = 0;
             savePrefs();
+            input.value = "";
             updateAllInputs(code);
             input.focus();
           });
 
-          deleteRowBtn.addEventListener("click", function () {
+          removeRowBtn.addEventListener("click", function () {
             if (activeCurrencies.length <= 1) return;
             activeCurrencies.splice(index, 1);
             savePrefs();
@@ -382,12 +689,22 @@
             }
           });
 
-          item.appendChild(rowActions);
+          item.appendChild(leftActions);
           item.appendChild(codeBox);
           item.appendChild(input);
           item.appendChild(clearValBtn);
           listEl.appendChild(item);
         });
+      }
+
+      function fallbackCopy(text) {
+        const temp = document.createElement("textarea");
+        temp.value = text;
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand("copy");
+        document.body.removeChild(temp);
+        showToast("Copiado: " + text);
       }
 
       addBtn.addEventListener("click", function () {
@@ -400,39 +717,18 @@
         }
       });
 
-      async function fetchUFValue() {
-        const ufSources = [
-          async function () {
-            const res = await fetch("https://mindicador.cl/api/uf");
-            const data = await res.json();
-            if (data && Array.isArray(data.serie) && data.serie.length > 0 && data.serie[0].valor) {
-              return Number(data.serie[0].valor);
-            }
-            return null;
-          },
-          async function () {
-            const res = await fetch("https://valor-uf.cl/api/v1/uf/hoy.json");
-            const data = await res.json();
-            if (data && data.valor) {
-              return Number(data.valor);
-            }
-            return null;
-          },
-          async function () {
-            const res = await fetch("https://findic.cl/api/uf");
-            const data = await res.json();
-            if (data && Array.isArray(data.serie) && data.serie.length > 0 && data.serie[0].valor) {
-              return Number(data.serie[0].valor);
-            }
-            return null;
-          }
+      async function fetchUF() {
+        const ufApis = [
+          "https://mindicador.cl/api/uf",
+          "https://findic.cl/api/uf"
         ];
-
-        for (let i = 0; i < ufSources.length; i++) {
+        for (let i = 0; i < ufApis.length; i++) {
           try {
-            const val = await ufSources[i]();
-            if (val && !isNaN(val) && val > 0) {
-              ufValueCLP = val;
+            const res = await fetch(ufApis[i]);
+            const data = await res.json();
+            if (data && Array.isArray(data.serie) && data.serie.length > 0 && data.serie[0].valor) {
+              ufValueInCLP = Number(data.serie[0].valor);
+              syncUfRate();
               return true;
             }
           } catch (e) {}
@@ -444,13 +740,13 @@
         statusEl.textContent = "Actualizando tasas y UF...";
         let fxOk = false;
 
-        const fxUrls = [
+        const urls = [
           "https://open.er-api.com/v6/latest/USD",
           "https://api.exchangerate-api.com/v4/latest/USD"
         ];
-        for (let i = 0; i < fxUrls.length; i++) {
+        for (let i = 0; i < urls.length; i++) {
           try {
-            const res = await fetch(fxUrls[i]);
+            const res = await fetch(urls[i]);
             const data = await res.json();
             if (data && data.rates) {
               rates = Object.assign(rates, data.rates);
@@ -460,19 +756,24 @@
           } catch (e) {}
         }
 
-        const ufOk = await fetchUFValue();
-        syncUFRate();
+        const ufOk = await fetchUF();
+        syncUfRate();
         savePrefs();
         populateSelect();
-        renderList();
+        updateAllInputs(null);
+
+        const ufSub = document.querySelector('[data-sublabel="UF"]');
+        if (ufSub) {
+          ufSub.textContent = getSubLabel("UF");
+        }
 
         const today = new Date().toLocaleDateString("es-CL");
         if (fxOk && ufOk) {
           statusEl.textContent = "Tasas y UF al día (" + today + ")";
-        } else if (fxOk || ufOk) {
-          statusEl.textContent = "Actualizado parcial (" + today + ")";
+        } else if (fxOk) {
+          statusEl.textContent = "Divisas al día · UF local ($" + formatNumber(ufValueInCLP, "CLP") + ")";
         } else {
-          statusEl.textContent = "Tasas locales guardadas";
+          statusEl.textContent = "Modo local guardado";
         }
       }
 
